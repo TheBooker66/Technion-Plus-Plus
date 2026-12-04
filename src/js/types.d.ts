@@ -132,6 +132,7 @@ type WebWorkAssignment = {
 	due: string; // Due date as string
 	seen: boolean; // Seen by user
 	done: boolean; // Done by user
+	lti?: string; // LTI id of the course
 };
 
 type WebWorkCourse = {
