@@ -29,7 +29,7 @@ await calendar.progress(async () => {
 		: " לא ידוע";
 
 	const webworkCalendarData = storageData.webwork_cal_events,
-		sortedAssignments: [number, {h: string; due: string; ts: number; seen: boolean; done: boolean}][] = [],
+		sortedAssignments: [number, WebWorkAssignment][] = [],
 		newAssignmentsList: HWAssignment[] = [],
 		finishedAssignmentsList: HWAssignment[] = [];
 	Object.keys(webworkCalendarData).forEach((assignment) => {
@@ -39,7 +39,8 @@ await calendar.progress(async () => {
 		return a[1].ts - b[1].ts || a[1].h.localeCompare(b[1].h);
 	});
 	for (const assignment of sortedAssignments) {
-		const courseLTI = assignment[0].toString().substring(0, assignment[0].toString().indexOf("000"));
+		const courseLTI =
+			assignment[1].lti ?? assignment[0].toString().substring(0, assignment[0].toString().indexOf("000"));
 		const eventID = assignment[0],
 			eventURL = `https://moodle26.technion.ac.il/mod/lti/launch.php?id=${courseLTI}`;
 		const assignmentObject: HWAssignment = {

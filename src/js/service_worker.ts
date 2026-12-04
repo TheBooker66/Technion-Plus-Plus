@@ -508,6 +508,15 @@ async function TE_webworkStep(url: string | FormData, body = "") {
 	}
 }
 
+function TE_webworkAssignmentId(lti: string, name: string) {
+	let hash = 0;
+	for (let i = 0; i < name.length; i++) {
+		hash = (hash << 5) - hash + name.charCodeAt(i);
+		hash |= 0;
+	}
+	return parseInt(`${lti}${((hash >>> 0) % 1e7).toString().padStart(7, "0")}`);
+}
+
 async function TE_webworkScan() {
 	let storageData: StorageData;
 	try {
@@ -543,20 +552,27 @@ async function TE_webworkScan() {
 
 		const finalBody = new URLSearchParams(step3[1] as string).toString();
 		const page = await XHR(step3[0] as string, "document", ["WebworkMissions"], finalBody);
-		const assignments: {[key: number]: {h: string; due: string; ts: number; seen: boolean; done: boolean}} = {},
+		const lti = (courseData as WebworkCourse).lti,
+			assignments: {[key: number]: WebWorkAssignment} = {},
 			missions: {name: string; due: string}[] = page.response["WebworkMissions"];
 
-		for (let i = 0; i < missions.length; i++) {
-			const mission = missions[i];
+		for (const mission of missions) {
 			if (ignoreRegex.test(mission.due)) continue;
 			const hwName = mission.name;
-			const assignmentId = parseInt(`${(courseData as WebworkCourse).lti}000${i.toString()}`);
+			const assignmentId = TE_webworkAssignmentId(lti, hwName);
 
 			let seen = false,
 				done = false;
-			if (storageData.webwork_cal_events[assignmentId]) {
-				seen = storageData.webwork_cal_events[assignmentId].seen;
-				done = storageData.webwork_cal_events[assignmentId].done;
+			const existing = storageData.webwork_cal_events[assignmentId];
+			if (existing) {
+				seen = existing.seen;
+				done = existing.done;
+			} else if (
+				Object.entries(storageData.webwork_cal_events).some(
+					([oldId, event]) => !event.lti && oldId.startsWith(`${lti}000`) && event.h === hwName && event.seen
+				)
+			) {
+				seen = true;
 			} else {
 				foundNewAssignment = true;
 			}
@@ -581,6 +597,7 @@ async function TE_webworkScan() {
 				due: `${dateMatch.day}.${dateMatch.month}.${dateMatch.year} - ${dateMatch.hour}:${dateMatch.minute}`,
 				seen: seen,
 				done: done,
+				lti: lti,
 			};
 		}
 		Object.assign(newWebworkCal, assignments);
